@@ -2366,6 +2366,74 @@ async function excluirRegistroOvos(data){
 function renderizarDetalhamento(){
     renderizarGraficoOvos();
     renderizarHistoricoOvos();
+    renderizarProducaoMensal();
+}
+
+// =============================
+// PRODUÇÃO MENSAL (OVOS E DÚZIAS)
+// =============================
+function alternarProducaoMensal(){
+    const cont = document.getElementById("containerProducaoMensal");
+    cont.style.display = cont.style.display === "none" ? "block" : "none";
+}
+
+function formatarDuzias(ovos){
+    const duzias = Math.floor(ovos / 12).toLocaleString("pt-BR");
+    const sobra = ovos % 12;
+    return sobra ? `${duzias} dz + ${sobra} ovo${sobra > 1 ? "s" : ""}` : `${duzias} dz`;
+}
+
+function renderizarProducaoMensal(){
+
+    const cont = document.getElementById("containerProducaoMensal");
+    const meses = {};
+    let totalGeral = 0;
+
+    Object.keys(producaoOvos).forEach(data => {
+        const chave = data.slice(0,7); // AAAA-MM
+        const ovos = Number(producaoOvos[data].ovos) || 0;
+
+        if(!meses[chave]) meses[chave] = { ovos:0, dias:0 };
+
+        meses[chave].ovos += ovos;
+        meses[chave].dias++;
+        totalGeral += ovos;
+    });
+
+    const chaves = Object.keys(meses).sort().reverse();
+
+    if(chaves.length === 0){
+        cont.innerHTML =
+            `<p style="text-align:center;color:#94a3b8;padding:16px;">Nenhum registro ainda</p>`;
+        return;
+    }
+
+    const linhas = chaves.map(chave => {
+        const [ano, mes] = chave.split("-").map(Number);
+        const m = meses[chave];
+
+        return `<tr>
+            <td>${NOMES_MESES[mes-1]} de ${ano}</td>
+            <td>${m.dias}</td>
+            <td>${m.ovos.toLocaleString("pt-BR")}</td>
+            <td>${formatarDuzias(m.ovos)}</td>
+        </tr>`;
+    }).join("");
+
+    cont.innerHTML = `
+        <table class="tabela-ovos">
+            <thead>
+                <tr><th>Mês</th><th>Dias registrados</th><th>Total de ovos</th><th>Dúzias</th></tr>
+            </thead>
+            <tbody>${linhas}</tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="2"><b>TOTAL GERAL</b></td>
+                    <td><b>${totalGeral.toLocaleString("pt-BR")}</b></td>
+                    <td><b>${formatarDuzias(totalGeral)}</b></td>
+                </tr>
+            </tfoot>
+        </table>`;
 }
 
 // =============================
@@ -3407,6 +3475,8 @@ window.gerarPDFMensal = gerarPDFMensal;
 window.abrirEfetivo = abrirEfetivo;
 window.renderizarEfetivo = renderizarEfetivo;
 window.fecharEfetivo = fecharEfetivo;
+window.alternarProducaoMensal = alternarProducaoMensal;
+
 
 </script>
 <div id="modalDetalhamento" class="modal-overlay">
@@ -3415,9 +3485,13 @@ window.fecharEfetivo = fecharEfetivo;
     <h2 id="tituloDetalhamento">Detalhamento de Produção</h2>
     <div class="subtitulo">Compare a produção diária de ovos com o número de aves efetivas da granja.</div>
 
-    <div style="margin-bottom:16px;">
+    <div style="margin-bottom:16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
         <span class="efetivo-box">🐔 Aves efetivas: <span id="efetivoAtualTexto">-</span></span>
+
+        <button onclick="alternarProducaoMensal()" style="background:#0f766e;margin:0;">📦 Produção Mensal</button>
     </div>
+
+    <div id="containerProducaoMensal" style="display:none;margin-bottom:20px;"></div>
 
     <div class="form-ovos">
 
