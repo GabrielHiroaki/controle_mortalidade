@@ -1,4 +1,4 @@
-const VERSAO = "granja-v1";
+const VERSAO = "granja-v2";
 const ARQUIVOS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", e => {

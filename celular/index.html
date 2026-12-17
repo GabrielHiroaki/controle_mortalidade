@@ -4,79 +4,88 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1220">
+<meta name="apple-mobile-web-app-title" content="Granja Kanezaki">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>Granja Kanezaki - Lançamentos</title>
+<title>Granja Kanezaki</title>
 <style>
 :root{
-  --fundo:#e9eef5; --escuro:#0b1220; --azul:#172554; --ciano:#22d3ee;
-  --ovo:#b45309; --morte:#b91c1c; --ok:#166534; --texto:#0f172a; --suave:#64748b;
+  --fundo:#e8eef6; --escuro:#0b1220; --azul:#172554; --ciano:#22d3ee;
+  --ovo:#b45309; --morte:#b91c1c; --ok:#166534; --texto:#0f172a; --suave:#5b6b82;
 }
-*{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI",Roboto,Arial,sans-serif}
-body{background:var(--fundo);color:var(--texto);padding-bottom:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{
+  background-color:var(--fundo);
+  background-image:linear-gradient(rgba(30,58,138,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(30,58,138,.05) 1px,transparent 1px);
+  background-size:26px 26px;color:var(--texto);padding-bottom:calc(30px + env(safe-area-inset-bottom));
+}
 header{
   background:linear-gradient(135deg,var(--escuro),var(--azul));
-  border-bottom:3px solid var(--ciano);color:#f8fafc;
-  padding:calc(14px + env(safe-area-inset-top)) 16px 14px;
-  display:flex;justify-content:space-between;align-items:center;gap:10px;
+  border-bottom:4px solid var(--ciano);color:#f8fafc;text-align:center;
+  padding:calc(22px + env(safe-area-inset-top)) 16px 18px;
+  box-shadow:0 6px 20px rgba(11,18,32,.25);
 }
-header h1{font-size:18px;letter-spacing:1px}
-.estado{font-size:14px;font-weight:700;padding:6px 12px;border-radius:20px;background:#14532d;color:#bbf7d0;white-space:nowrap}
+header h1{font-size:28px;letter-spacing:4px;font-weight:800}
+.estado{display:inline-block;margin-top:12px;font-size:17px;font-weight:700;padding:8px 18px;border-radius:30px;background:#14532d;color:#bbf7d0}
 .estado.off{background:#7c2d12;color:#fed7aa}
-main{padding:14px;max-width:560px;margin:auto}
+main{padding:18px 16px;max-width:720px;margin:auto}
 
-.tipo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.tipo{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px}
 .tipo button{
-  height:64px;border:3px solid transparent;border-radius:14px;font-size:19px;font-weight:700;
-  background:#fff;color:var(--suave);box-shadow:0 2px 8px rgba(15,23,42,.1);
+  height:104px;border:3px solid transparent;border-radius:20px;background:#fff;color:var(--suave);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  font-size:22px;font-weight:700;box-shadow:0 4px 14px rgba(15,23,42,.1);transition:.15s;
 }
-.tipo button.ativo.ovos{background:#fef3c7;color:var(--ovo);border-color:var(--ovo)}
-.tipo button.ativo.mort{background:#fee2e2;color:var(--morte);border-color:var(--morte)}
+.tipo .ic{font-size:40px;line-height:1}
+.tipo button.ativo.ovos{background:linear-gradient(180deg,#fffbeb,#fde68a);color:var(--ovo);border-color:var(--ovo)}
+.tipo button.ativo.mort{background:linear-gradient(180deg,#fef2f2,#fecaca);color:var(--morte);border-color:var(--morte)}
 
-.form{background:#fff;border-radius:14px;padding:16px;box-shadow:0 2px 10px rgba(15,23,42,.08)}
-label{display:block;font-size:15px;font-weight:700;color:var(--suave);margin:14px 0 6px}
+.form{background:#fff;border-radius:20px;padding:22px 18px;box-shadow:0 6px 22px rgba(15,23,42,.09);border:1px solid #d5deea}
+label{display:block;font-size:18px;font-weight:700;color:var(--suave);margin:20px 0 8px}
 label:first-child{margin-top:0}
 select,input{
-  width:100%;height:56px;font-size:20px;padding:0 12px;border:2px solid #cbd5e1;border-radius:10px;background:#fff;color:var(--texto);
+  width:100%;height:66px;font-size:23px;padding:0 14px;border:2px solid #cbd5e1;border-radius:14px;background:#f8fafc;color:var(--texto);
 }
-select:focus,input:focus{outline:none;border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.2)}
-.linha-data{display:grid;grid-template-columns:60px 1fr 60px;gap:8px}
-.linha-data button{height:56px;border:none;border-radius:10px;background:#e2e8f0;font-size:24px;font-weight:700;color:var(--texto)}
-#qtd{height:76px;font-size:36px;font-weight:700;text-align:center}
-.info{margin-top:12px;padding:12px;border-radius:10px;background:#eff6ff;color:#1e3a8a;font-size:17px;font-weight:600;line-height:1.4;min-height:48px}
+select:focus,input:focus{outline:none;border-color:#2563eb;background:#fff;box-shadow:0 0 0 4px rgba(37,99,235,.18)}
+.linha-data{display:grid;grid-template-columns:72px 1fr 72px;gap:10px}
+.linha-data button{height:66px;border:none;border-radius:14px;background:#dbeafe;font-size:34px;font-weight:700;color:#1e3a8a}
+.linha-data button:active{background:#bfdbfe}
+#qtd{height:96px;font-size:50px;font-weight:800;text-align:center;border-radius:16px}
+.info{margin-top:16px;padding:16px;border-radius:14px;background:#eff6ff;color:#1e3a8a;font-size:19px;font-weight:600;line-height:1.45;min-height:56px}
 .info.alerta{background:#fee2e2;color:var(--morte)}
 .info.bom{background:#dcfce7;color:var(--ok)}
 
 .salvar{
-  width:100%;height:68px;margin-top:16px;border:none;border-radius:14px;
-  font-size:22px;font-weight:700;color:#fff;background:#16a34a;box-shadow:0 4px 12px rgba(22,163,74,.35);
+  width:100%;height:84px;margin-top:20px;border:none;border-radius:18px;
+  font-size:25px;font-weight:800;color:#fff;background:linear-gradient(180deg,#22c55e,#15803d);box-shadow:0 6px 16px rgba(22,163,74,.4);
 }
+.salvar.mort{background:linear-gradient(180deg,#ef4444,#b91c1c);box-shadow:0 6px 16px rgba(185,28,28,.4)}
 .salvar:active,.sync:active{transform:scale(.98)}
-.salvar.mort{background:var(--morte);box-shadow:0 4px 12px rgba(185,28,28,.35)}
 
 .sync{
-  width:100%;height:60px;margin:16px 0;border:none;border-radius:14px;
-  font-size:19px;font-weight:700;color:#fff;background:#2563eb;
+  width:100%;height:70px;margin:20px 0 6px;border:none;border-radius:18px;
+  font-size:22px;font-weight:700;color:#fff;background:linear-gradient(180deg,#3b82f6,#1d4ed8);box-shadow:0 5px 14px rgba(37,99,235,.35);
 }
-.sync:disabled{background:#94a3b8}
+.sync:disabled{background:#94a3b8;box-shadow:none}
 
-h2{font-size:18px;margin:18px 0 10px;color:#1e3a8a}
-.vazio{color:var(--suave);text-align:center;padding:16px;font-size:16px}
+h2{font-size:22px;margin:26px 0 12px;color:#1e3a8a}
+.vazio{color:var(--suave);text-align:center;padding:20px;font-size:18px;background:#fff;border-radius:14px}
 .item{
-  background:#fff;border-radius:12px;padding:12px 14px;margin-bottom:8px;
-  display:flex;justify-content:space-between;align-items:center;gap:10px;
-  border-left:6px solid var(--ovo);box-shadow:0 1px 6px rgba(15,23,42,.07);
+  background:#fff;border-radius:16px;padding:16px;margin-bottom:10px;
+  display:flex;justify-content:space-between;align-items:center;gap:12px;
+  border-left:8px solid var(--ovo);box-shadow:0 3px 10px rgba(15,23,42,.08);
 }
 .item.mort{border-left-color:var(--morte)}
-.item .t{font-size:17px;font-weight:700}
-.item .s{font-size:14px;color:var(--suave);margin-top:2px}
-.item .e{font-size:14px;color:var(--morte);font-weight:700;margin-top:2px}
-.item button{width:48px;height:48px;border:none;border-radius:10px;background:#fee2e2;color:var(--morte);font-size:20px;flex-shrink:0}
+.item .t{font-size:21px;font-weight:700}
+.item .s{font-size:17px;color:var(--suave);margin-top:3px}
+.item .e{font-size:16px;color:var(--morte);font-weight:700;margin-top:3px}
+.item button{width:56px;height:56px;border:none;border-radius:14px;background:#fee2e2;color:var(--morte);font-size:24px;flex-shrink:0}
 
 #toast{
-  position:fixed;left:14px;right:14px;bottom:calc(18px + env(safe-area-inset-bottom));
-  background:#0f172a;color:#fff;padding:16px;border-radius:12px;font-size:17px;font-weight:600;
-  text-align:center;opacity:0;pointer-events:none;transition:opacity .2s;z-index:10;
+  position:fixed;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));
+  background:#0f172a;color:#fff;padding:20px;border-radius:16px;font-size:20px;font-weight:600;
+  text-align:center;opacity:0;pointer-events:none;transition:opacity .2s;z-index:10;box-shadow:0 8px 24px rgba(0,0,0,.35);
 }
 #toast.mostra{opacity:1}
 #toast.erro{background:var(--morte)}
@@ -85,15 +94,15 @@ h2{font-size:18px;margin:18px 0 10px;color:#1e3a8a}
 <body>
 
 <header>
-  <h1>🐔 GRANJA KANEZAKI</h1>
+  <h1>GRANJA KANEZAKI</h1>
   <div id="estado" class="estado">Online</div>
 </header>
 
 <main>
 
   <div class="tipo">
-    <button id="btnOvos" class="ovos ativo" onclick="trocarTipo('ovos')">🥚 Ovos</button>
-    <button id="btnMort" class="mort" onclick="trocarTipo('mort')">💀 Mortalidade</button>
+    <button id="btnOvos" class="ovos ativo" onclick="trocarTipo('ovos')"><span class="ic">🥚</span>Ovos</button>
+    <button id="btnMort" class="mort" onclick="trocarTipo('mort')"><span class="ic">🐔</span>Mortalidade</button>
   </div>
 
   <div class="form">
@@ -288,7 +297,7 @@ function renderFila(){
     el.innerHTML = fila.slice().reverse().map(o => `
       <div class="item ${o.tipo}">
         <div>
-          <div class="t">${o.tipo === "ovos" ? "🥚" : "💀"} ${o.lote} — ${Number(o.valor).toLocaleString("pt-BR")}</div>
+          <div class="t">${o.tipo === "ovos" ? "🥚" : "🐔"} ${o.lote} — ${Number(o.valor).toLocaleString("pt-BR")}</div>
           <div class="s">${dataBR(o.data)} • ${o.tipo === "ovos" ? "ovos" : "mortalidade"}</div>
           ${o.erro ? `<div class="e">⚠ ${o.erro}</div>` : ""}
         </div>
