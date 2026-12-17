@@ -3,7 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Controle de Mortalidade Semanal</title>
+<div class="titulo">
+    MORTALIDADE SEMANAL
+    <div style="font-size:20px;color:#b45309;margin-top:4px;">GRANJA KANEZAKI</div>
+</div>
 
 <style>
 *{
@@ -489,6 +492,23 @@ input[type="checkbox"]{
     }
 
 }
+.mortalidade.dia-atual{
+    border:2px solid #00e5ff;
+    box-shadow:0 0 6px #00e5ff, 0 0 14px #00e5ff;
+}
+input.efetivo.ajustado{
+    border:3px solid #ea580c;
+    box-shadow:0 0 8px rgba(234,88,12,.6);
+    background:#ffedd5 !important;
+}
+button.btn-efetivo{
+    background:#be185d;
+    width:100%;
+    height:44px;
+}
+@media print{
+    .mortalidade.dia-atual{ border:none; box-shadow:none; }
+}
 </style>
 </head>
 <body>
@@ -565,9 +585,13 @@ input[type="checkbox"]{
 </div>
 
 <div>
-<button class="btn-detalhamento" onclick="abrirDetalhamento()">📊 Detalhamento</button>
+<button class="btn-detalhamento" onclick="abrirDetalhamento()">📊 Produção</button>
 </div>
 
+<div>
+<button class="btn-efetivo" onclick="abrirEfetivo()">🐔 Efetivo</button>
+</div>
+    
 <div>
 <button class="btn-mensal" onclick="abrirVisaoMensal()">📅 Mensal</button>
 </div>
@@ -709,6 +733,11 @@ function calcular(){
     linhas.forEach((linha, indice)=>{
 
         const numeroSemana = indice + 1;
+        const campoEfetivo = linha.querySelector(".efetivo");
+        const foiAjustado = ajustesEfetivo[numeroSemana] !== undefined
+            && numeroSemana >= semanaInicial;
+        campoEfetivo.classList.toggle("ajustado", foiAjustado);
+        campoEfetivo.title = foiAjustado ? "Alterado manualmente" : "";
 
         let inputs =
         linha.querySelectorAll(".mortalidade");
@@ -937,9 +966,25 @@ function atualizarDatasSemanas() {
     });
 }
 
+function destacarDiaAtual(){
+    document.querySelectorAll(".dia-atual")
+        .forEach(el => el.classList.remove("dia-atual"));
 
+    const nasc = document.getElementById("nascimento").value;
+    if(!nasc) return;
+
+    const hoje = new Date();
+    hoje.setHours(0,0,0,0);
+
+    const dias = Math.round((hoje - parseDataLocal(nasc)) / 86400000);
+    if(dias < 0) return;
+
+    const linha = document.querySelectorAll("#tbody tr")[Math.floor(dias/7)];
+    if(linha) linha.querySelectorAll(".mortalidade")[dias % 7].classList.add("dia-atual");
+}
 
 function atualizarIdade(){
+destacarDiaAtual();
 
 let nasc =
 document.getElementById("nascimento").value;
@@ -948,7 +993,7 @@ if(!nasc) return;
 
 let hoje = new Date();
 
-let dataNasc = new Date(nasc);
+let dataNasc = parseDataLocal(nasc);
 
 let dias =
 Math.floor(
@@ -1011,6 +1056,7 @@ fase="POSTURA 4";
 document.getElementById("fase").value=fase;
 
 }
+    
 
 setInterval(atualizarIdade,1000);
 function autoSalvar() {
@@ -2110,9 +2156,15 @@ async function salvarRegistroOvos(){
 
     alert(aviso);
 
+    const proxima = parseDataLocal(data);
+    proxima.setDate(proxima.getDate() + 1);
+    document.getElementById("dataOvos").value = obterDataLocalISO(proxima);
+    atualizarEfetivoParaData();
+
     document.getElementById("ovosQtd").value = "";
 
     renderizarDetalhamento();
+    document.getElementById("ovosQtd").focus();
 
 }
 
@@ -3016,7 +3068,83 @@ function gerarGraficoMultiplasSeries(series, chaveMes, larguraDisponivel){
 
 }
 
-// =============================
+function efetivoNaData(d, dataISO){
+    if(!d.nascimento || !d.avesInicial) return null;
+
+    const dias = Math.round(
+        (parseDataLocal(dataISO) - parseDataLocal(d.nascimento)) / 86400000);
+    const semanaAtual = Math.floor(dias/7) + 1;
+    if(dias < 0 || semanaAtual > 200) return null;
+
+    const inicial = d.semanaInicial || 0;
+    const ajustes = d.ajustesEfetivo || {};
+    const chaves = ["qui","sex","sab","dom","seg","ter","qua"];
+    let efetivo = Number(d.avesInicial);
+
+    for(let s=1; s<=semanaAtual; s++){
+        const atual = s === semanaAtual;
+        if(!atual && inicial && s < inicial) continue;
+        if(ajustes[s] !== undefined) efetivo = ajustes[s];
+        if(!atual && s === inicial) continue;
+
+        const semana = d.mortalidade?.["semana_"+s] || {};
+        const ate = atual ? dias % 7 : 6;
+        for(let i=0; i<=ate; i++) efetivo -= Number(semana[chaves[i]]) || 0;
+    }
+    return efetivo;
+}
+
+let granjasEfetivo = [];
+
+async function abrirEfetivo(){
+    try{
+        const snapshot = await getDocs(collection(db, "lotes"));
+        granjasEfetivo = [];
+        snapshot.forEach(item => {
+            const d = item.data();
+            if(d.arquivado !== true) granjasEfetivo.push({ nome:item.id, d });
+        });
+        granjasEfetivo.sort((a,b) => compararNomesGranja(a.nome, b.nome));
+
+        document.getElementById("dataEfetivo").value = obterDataLocalISO();
+        renderizarEfetivo();
+        document.getElementById("modalEfetivo").style.display = "flex";
+    }catch(error){
+        console.error(error);
+        alert("Erro ao carregar efetivo:\n\n" + error.message);
+    }
+}
+
+function renderizarEfetivo(){
+    const data = document.getElementById("dataEfetivo").value;
+    if(!data) return;
+
+    let total = 0;
+    const linhas = granjasEfetivo.map(g => {
+        const ef = efetivoNaData(g.d, data);
+        if(ef !== null) total += ef;
+        return `<tr>
+            <td>${g.nome}</td>
+            <td>${g.d.produtor || "-"}</td>
+            <td>${ef === null ? "-" : ef.toLocaleString("pt-BR")}</td>
+        </tr>`;
+    }).join("");
+
+    document.getElementById("listaEfetivo").innerHTML = `
+        <table class="tabela-ovos">
+            <thead><tr><th>Granja / Galpão</th><th>Produtor</th><th>Aves efetivas</th></tr></thead>
+            <tbody>${linhas}</tbody>
+            <tfoot><tr>
+                <td colspan="2"><b>TOTAL em ${formatarDataBR(data)}</b></td>
+                <td><b>${total.toLocaleString("pt-BR")}</b></td>
+            </tr></tfoot>
+        </table>`;
+}
+
+function fecharEfetivo(){
+    document.getElementById("modalEfetivo").style.display = "none";
+}
+    
 function abrirModal(texto) {
     document.getElementById("textoModal").textContent = texto;
     document.getElementById("modalDatas").style.display = "block";
@@ -3120,6 +3248,9 @@ window.atualizarGraficoComparativo = atualizarGraficoComparativo;
 window.selecionarTodasGranjas = selecionarTodasGranjas;
 window.limparSelecaoGranjas = limparSelecaoGranjas;
 window.gerarPDFMensal = gerarPDFMensal;
+window.abrirEfetivo = abrirEfetivo;
+window.renderizarEfetivo = renderizarEfetivo;
+window.fecharEfetivo = fecharEfetivo;
 
 </script>
 <div id="modalDetalhamento" class="modal-overlay">
@@ -3194,6 +3325,16 @@ window.gerarPDFMensal = gerarPDFMensal;
 </div>
 </div>
 
+<div id="modalEfetivo" class="modal-overlay">
+<div class="modal-box">
+    <h2>🐔 Efetivo de Aves por Granja</h2>
+    <div class="subtitulo">Somente granjas ativas.</div>
+    <input type="date" id="dataEfetivo" onchange="renderizarEfetivo()" style="max-width:200px;">
+    <div id="listaEfetivo"></div>
+    <button class="btn-fechar-modal" onclick="fecharEfetivo()">Fechar</button>
+</div>
+</div>
+    
 <div id="modalArquivados" class="modal-overlay">
 <div class="modal-box">
 
