@@ -742,7 +742,9 @@ button.btn-efetivo{
 
 <div>
 <button class="btn-detalhamento" onclick="abrirDetalhamento()">📊 Produção</button>
+<button onclick="abrirProducaoTotal()" style="background:#4d7c0f;width:100%;height:44px;">📦 Produção Mensal</button>
 </div>
+
 
 <div>
 <button class="btn-efetivo" onclick="abrirEfetivo()">🐔 Efetivo</button>
@@ -2366,55 +2368,69 @@ async function excluirRegistroOvos(data){
 function renderizarDetalhamento(){
     renderizarGraficoOvos();
     renderizarHistoricoOvos();
-    renderizarProducaoMensal();
 }
 
 // =============================
-// PRODUÇÃO MENSAL (OVOS E DÚZIAS)
+// PRODUÇÃO MENSAL TOTAL (ATIVAS + ARQUIVADAS)
 // =============================
-function alternarProducaoMensal(){
-    const cont = document.getElementById("containerProducaoMensal");
-    cont.style.display = cont.style.display === "none" ? "block" : "none";
-}
-
 function formatarDuzias(ovos){
     const duzias = Math.floor(ovos / 12).toLocaleString("pt-BR");
     const sobra = ovos % 12;
     return sobra ? `${duzias} dz + ${sobra} ovo${sobra > 1 ? "s" : ""}` : `${duzias} dz`;
 }
 
-function renderizarProducaoMensal(){
+async function abrirProducaoTotal(){
+    try{
+        const snapshot = await getDocs(collection(db, "lotes"));
+        const meses = {};
 
-    const cont = document.getElementById("containerProducaoMensal");
-    const meses = {};
-    let totalGeral = 0;
+        snapshot.forEach(item => {
+            const d = item.data();
 
-    Object.keys(producaoOvos).forEach(data => {
-        const chave = data.slice(0,7); // AAAA-MM
-        const ovos = Number(producaoOvos[data].ovos) || 0;
+            Object.entries(d.producaoOvos || {}).forEach(([data, reg]) => {
+                const chave = data.slice(0,7);
 
-        if(!meses[chave]) meses[chave] = { ovos:0, dias:0 };
+                if(!meses[chave]){
+                    meses[chave] = { ovos:0, dias:new Set(), arquivadas:new Set() };
+                }
 
-        meses[chave].ovos += ovos;
-        meses[chave].dias++;
-        totalGeral += ovos;
-    });
+                meses[chave].ovos += Number(reg.ovos) || 0;
+                meses[chave].dias.add(data); // cada data conta uma vez só
 
+                if(d.arquivado === true){
+                    meses[chave].arquivadas.add(d.nomeOriginal || d.galpao || item.id);
+                }
+            });
+        });
+
+        renderizarProducaoTotal(meses);
+        document.getElementById("modalProducaoTotal").style.display = "flex";
+
+    }catch(error){
+        console.error(error);
+        alert("Erro ao carregar produção mensal:\n\n" + error.message);
+    }
+}
+
+function renderizarProducaoTotal(meses){
+    const cont = document.getElementById("listaProducaoTotal");
     const chaves = Object.keys(meses).sort().reverse();
 
     if(chaves.length === 0){
-        cont.innerHTML =
-            `<p style="text-align:center;color:#94a3b8;padding:16px;">Nenhum registro ainda</p>`;
+        cont.innerHTML = `<p style="text-align:center;color:#94a3b8;padding:16px;">Nenhum registro ainda</p>`;
         return;
     }
 
     const linhas = chaves.map(chave => {
         const [ano, mes] = chave.split("-").map(Number);
         const m = meses[chave];
+        const aviso = m.arquivadas.size
+            ? `<div style="font-size:11px;color:#92400e;margin-top:3px;">🗄 Inclui arquivada: ${[...m.arquivadas].join(", ")}</div>`
+            : "";
 
         return `<tr>
-            <td>${NOMES_MESES[mes-1]} de ${ano}</td>
-            <td>${m.dias}</td>
+            <td><b>${NOMES_MESES[mes-1]} de ${ano}</b>${aviso}</td>
+            <td>${m.dias.size}</td>
             <td>${m.ovos.toLocaleString("pt-BR")}</td>
             <td>${formatarDuzias(m.ovos)}</td>
         </tr>`;
@@ -2422,18 +2438,35 @@ function renderizarProducaoMensal(){
 
     cont.innerHTML = `
         <table class="tabela-ovos">
-            <thead>
-                <tr><th>Mês</th><th>Dias registrados</th><th>Total de ovos</th><th>Dúzias</th></tr>
-            </thead>
+            <thead><tr><th>Mês</th><th>Dias contabilizados</th><th>Total de ovos</th><th>Total de dúzias</th></tr></thead>
             <tbody>${linhas}</tbody>
-            <tfoot>
-                <tr>
-                    <td colspan="2"><b>TOTAL GERAL</b></td>
-                    <td><b>${totalGeral.toLocaleString("pt-BR")}</b></td>
-                    <td><b>${formatarDuzias(totalGeral)}</b></td>
-                </tr>
-            </tfoot>
         </table>`;
+}
+
+function fecharProducaoTotal(){
+    document.getElementById("modalProducaoTotal").style.display = "none";
+}
+
+// =============================
+// SETAS: TROCAR DE GRANJA
+// =============================
+let trocandoGranja = false;
+
+async function trocarGranja(direcao){
+    if(trocandoGranja) return;
+
+    const select = document.getElementById("listaLotes");
+    const nomes = [...select.options].map(o => o.value).filter(Boolean); // só ativas
+    if(nomes.length < 2) return;
+
+    const atual = nomes.indexOf(loteAtual);
+    const novo = nomes[(atual + direcao + nomes.length) % nomes.length];
+
+    trocandoGranja = true;
+    await carregarLote(novo);
+    select.value = novo;
+    abrirDetalhamento();
+    trocandoGranja = false;
 }
 
 // =============================
@@ -3475,23 +3508,25 @@ window.gerarPDFMensal = gerarPDFMensal;
 window.abrirEfetivo = abrirEfetivo;
 window.renderizarEfetivo = renderizarEfetivo;
 window.fecharEfetivo = fecharEfetivo;
-window.alternarProducaoMensal = alternarProducaoMensal;
+window.abrirProducaoTotal = abrirProducaoTotal;
+window.fecharProducaoTotal = fecharProducaoTotal;
+window.trocarGranja = trocarGranja;
 
 
 </script>
 <div id="modalDetalhamento" class="modal-overlay">
 <div class="modal-box">
 
-    <h2 id="tituloDetalhamento">Detalhamento de Produção</h2>
+    <div style="display:flex;align-items:center;gap:8px;">
+        <button onclick="trocarGranja(-1)" title="Granja anterior" style="background:#475569;margin:0;">&lt;&lt;</button>
+        <h2 id="tituloDetalhamento" style="flex:1;text-align:center;">Detalhamento de Produção</h2>
+        <button onclick="trocarGranja(1)" title="Próxima granja" style="background:#475569;margin:0;">&gt;&gt;</button>
+    </div>
     <div class="subtitulo">Compare a produção diária de ovos com o número de aves efetivas da granja.</div>
 
-    <div style="margin-bottom:16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+    <div style="margin-bottom:16px;">
         <span class="efetivo-box">🐔 Aves efetivas: <span id="efetivoAtualTexto">-</span></span>
-
-        <button onclick="alternarProducaoMensal()" style="background:#0f766e;margin:0;">📦 Produção Mensal</button>
     </div>
-
-    <div id="containerProducaoMensal" style="display:none;margin-bottom:20px;"></div>
 
     <div class="form-ovos">
 
@@ -3562,6 +3597,15 @@ window.alternarProducaoMensal = alternarProducaoMensal;
     <input type="date" id="dataEfetivo" onchange="renderizarEfetivo()" style="max-width:200px;">
     <div id="listaEfetivo"></div>
     <button class="btn-fechar-modal" onclick="fecharEfetivo()">Fechar</button>
+</div>
+</div>
+
+<div id="modalProducaoTotal" class="modal-overlay">
+<div class="modal-box">
+    <h2>📦 Produção Mensal Total</h2>
+    <div class="subtitulo">Soma de todas as granjas, incluindo as arquivadas.</div>
+    <div id="listaProducaoTotal" style="overflow-x:auto;"></div>
+    <button class="btn-fechar-modal" onclick="fecharProducaoTotal()">Fechar</button>
 </div>
 </div>
     
