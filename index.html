@@ -506,6 +506,143 @@ button.btn-efetivo{
 @media print{
     .mortalidade.dia-atual{ border:none; box-shadow:none; }
 }
+/* ===== TEMA TÉCNICO (só visual, só na tela) ===== */
+@media screen{
+
+    *{ font-family:"Segoe UI", Roboto, Arial, sans-serif; }
+
+    body{
+        background-color:#e9eef5;
+        background-image:
+            linear-gradient(rgba(30,58,138,.05) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(30,58,138,.05) 1px, transparent 1px);
+        background-size:24px 24px;
+        color:#0f172a;
+    }
+
+    .card{
+        background:#fff;
+        border:1px solid #d5deea;
+        border-radius:12px;
+        box-shadow:0 4px 18px rgba(15,23,42,.07);
+    }
+
+    /* Cabeçalho escuro */
+    .container > .card:first-child{
+        background:linear-gradient(135deg,#0b1220,#172554);
+        border:1px solid #1e3a8a;
+        border-bottom:3px solid #22d3ee;
+    }
+
+    .titulo{
+        color:#f8fafc;
+        font-size:28px;
+        letter-spacing:4px;
+    }
+
+    .titulo div{
+        color:#67e8f9 !important;
+        font-size:15px !important;
+        letter-spacing:8px;
+    }
+
+    #listaLotes{
+        border-color:#334155;
+        font-weight:600;
+    }
+
+    /* Campos */
+    .info{
+        font-size:11px;
+        color:#64748b;
+        letter-spacing:1.2px;
+        border-left:3px solid #22d3ee;
+        padding-left:7px;
+    }
+
+    .top-grid br{ display:none; }
+
+    input, select{
+        border-radius:7px;
+        border-color:#cbd5e1;
+    }
+
+    input[readonly]{
+        background:#eff6ff;
+        font-family:Consolas, "Courier New", monospace;
+    }
+
+    /* Botões */
+    button{
+        border-radius:7px;
+        letter-spacing:.3px;
+        box-shadow:0 2px 6px rgba(15,23,42,.18);
+    }
+
+    button:hover{
+        transform:translateY(-1px);
+        filter:brightness(1.1);
+        box-shadow:0 5px 14px rgba(15,23,42,.25);
+    }
+
+    button.btn-detalhamento{ background:#0369a1; }
+    button.btn-mensal{ background:#0f766e; }
+
+    /* Tabela principal */
+    #tabela{
+        overflow:visible;
+        font-size:13px;
+    }
+
+    #tabela thead th{
+        background:#0f172a;
+        color:#e2e8f0;
+        font-size:11px;
+        letter-spacing:1.5px;
+        border-bottom:2px solid #22d3ee;
+        z-index:5;
+    }
+
+    #tabela tbody td{
+        padding:5px;
+        font-family:Consolas, "Courier New", monospace;
+    }
+
+    .mortalidade{
+        width:62px;
+        height:32px;
+        text-align:center;
+        border-radius:6px;
+        font-family:Consolas, "Courier New", monospace;
+    }
+
+    input.efetivo{
+        text-align:center;
+        font-family:Consolas, "Courier New", monospace;
+    }
+
+    .periodoSemana{
+        font-size:12px;
+        white-space:nowrap;
+    }
+
+    /* Janelas */
+    .modal-overlay{ backdrop-filter:blur(4px); }
+
+    .modal-box{
+        border-radius:12px;
+        border-top:4px solid #22d3ee;
+    }
+
+    .modal-box h2{ letter-spacing:.5px; }
+
+    .tabela-ovos th{ background:#0f172a; }
+}
+
+@media screen and (max-width:900px){
+    .mortalidade{ width:50px; }
+    .titulo{ font-size:20px; letter-spacing:2px; }
+}
 </style>
 </head>
 <body>
