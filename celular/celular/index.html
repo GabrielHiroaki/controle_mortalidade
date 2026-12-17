@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<meta name="apple-mobile-web-app-title" content="Granja Kanezaki">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Granja Kanezaki</title>
+<style>
+:root{
+  --fundo:#e8eef6; --escuro:#0b1220; --azul:#172554; --ciano:#22d3ee;
+  --ovo:#b45309; --morte:#b91c1c; --ok:#166534; --texto:#0f172a; --suave:#5b6b82;
+}
+*{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{
+  background-color:var(--fundo);
+  background-image:linear-gradient(rgba(30,58,138,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(30,58,138,.05) 1px,transparent 1px);
+  background-size:26px 26px;color:var(--texto);padding-bottom:calc(30px + env(safe-area-inset-bottom));
+}
+header{
+  background:linear-gradient(135deg,var(--escuro),var(--azul));
+  border-bottom:4px solid var(--ciano);color:#f8fafc;text-align:center;
+  padding:calc(22px + env(safe-area-inset-top)) 16px 18px;
+  box-shadow:0 6px 20px rgba(11,18,32,.25);
+}
+header h1{font-size:28px;letter-spacing:4px;font-weight:800}
+.estado{display:inline-block;margin-top:12px;font-size:17px;font-weight:700;padding:8px 18px;border-radius:30px;background:#14532d;color:#bbf7d0}
+.estado.off{background:#7c2d12;color:#fed7aa}
+main{padding:18px 16px;max-width:720px;margin:auto}
+
+.tipo{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px}
+.tipo button{
+  height:104px;border:3px solid transparent;border-radius:20px;background:#fff;color:var(--suave);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  font-size:22px;font-weight:700;box-shadow:0 4px 14px rgba(15,23,42,.1);transition:.15s;
+}
+.tipo .ic{font-size:40px;line-height:1}
+.tipo button.ativo.ovos{background:linear-gradient(180deg,#fffbeb,#fde68a);color:var(--ovo);border-color:var(--ovo)}
+.tipo button.ativo.mort{background:linear-gradient(180deg,#fef2f2,#fecaca);color:var(--morte);border-color:var(--morte)}
+
+.form{background:#fff;border-radius:20px;padding:22px 18px;box-shadow:0 6px 22px rgba(15,23,42,.09);border:1px solid #d5deea}
+label{display:block;font-size:18px;font-weight:700;color:var(--suave);margin:20px 0 8px}
+label:first-child{margin-top:0}
+select,input{
+  width:100%;height:66px;font-size:23px;padding:0 14px;border:2px solid #cbd5e1;border-radius:14px;background:#f8fafc;color:var(--texto);
+}
+select:focus,input:focus{outline:none;border-color:#2563eb;background:#fff;box-shadow:0 0 0 4px rgba(37,99,235,.18)}
+.linha-data{display:grid;grid-template-columns:72px 1fr 72px;gap:10px}
+.linha-data button{height:66px;border:none;border-radius:14px;background:#dbeafe;font-size:34px;font-weight:700;color:#1e3a8a}
+.linha-data button:active{background:#bfdbfe}
+#qtd{height:96px;font-size:50px;font-weight:800;text-align:center;border-radius:16px}
+.info{margin-top:16px;padding:16px;border-radius:14px;background:#eff6ff;color:#1e3a8a;font-size:19px;font-weight:600;line-height:1.45;min-height:56px}
+.info.alerta{background:#fee2e2;color:var(--morte)}
+.info.bom{background:#dcfce7;color:var(--ok)}
+
+.salvar{
+  width:100%;height:84px;margin-top:20px;border:none;border-radius:18px;
+  font-size:25px;font-weight:800;color:#fff;background:linear-gradient(180deg,#22c55e,#15803d);box-shadow:0 6px 16px rgba(22,163,74,.4);
+}
+.salvar.mort{background:linear-gradient(180deg,#ef4444,#b91c1c);box-shadow:0 6px 16px rgba(185,28,28,.4)}
+.salvar:active,.sync:active{transform:scale(.98)}
+
+.sync{
+  width:100%;height:70px;margin:20px 0 6px;border:none;border-radius:18px;
+  font-size:22px;font-weight:700;color:#fff;background:linear-gradient(180deg,#3b82f6,#1d4ed8);box-shadow:0 5px 14px rgba(37,99,235,.35);
+}
+.sync:disabled{background:#94a3b8;box-shadow:none}
+
+h2{font-size:22px;margin:26px 0 12px;color:#1e3a8a}
+.vazio{color:var(--suave);text-align:center;padding:20px;font-size:18px;background:#fff;border-radius:14px}
+.item{
+  background:#fff;border-radius:16px;padding:16px;margin-bottom:10px;
+  display:flex;justify-content:space-between;align-items:center;gap:12px;
+  border-left:8px solid var(--ovo);box-shadow:0 3px 10px rgba(15,23,42,.08);
+}
+.item.mort{border-left-color:var(--morte)}
+.item .t{font-size:21px;font-weight:700}
+.item .s{font-size:17px;color:var(--suave);margin-top:3px}
+.item .e{font-size:16px;color:var(--morte);font-weight:700;margin-top:3px}
+.item button{width:56px;height:56px;border:none;border-radius:14px;background:#fee2e2;color:var(--morte);font-size:24px;flex-shrink:0}
+
+#toast{
+  position:fixed;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));
+  background:#0f172a;color:#fff;padding:20px;border-radius:16px;font-size:20px;font-weight:600;
+  text-align:center;opacity:0;pointer-events:none;transition:opacity .2s;z-index:10;box-shadow:0 8px 24px rgba(0,0,0,.35);
+}
+#toast.mostra{opacity:1}
+#toast.erro{background:var(--morte)}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>GRANJA KANEZAKI</h1>
+  <div id="estado" class="estado">Online</div>
+</header>
+
+<main>
+
+  <div class="tipo">
+    <button id="btnOvos" class="ovos ativo" onclick="trocarTipo('ovos')"><span class="ic">🥚</span>Ovos</button>
+    <button id="btnMort" class="mort" onclick="trocarTipo('mort')"><span class="ic">🐔</span>Mortalidade</button>
+  </div>
+
+  <div class="form">
+    <label for="lote">Granja</label>
+    <select id="lote" onchange="atualizarInfo()"></select>
+
+    <label for="data">Data</label>
+    <div class="linha-data">
+      <button onclick="mudarDia(-1)" aria-label="Dia anterior">‹</button>
+      <input type="date" id="data" onchange="atualizarInfo()">
+      <button onclick="mudarDia(1)" aria-label="Próximo dia">›</button>
+    </div>
+
+    <label for="qtd" id="rotuloQtd">Ovos produzidos</label>
+    <input type="number" id="qtd" inputmode="numeric" min="0" placeholder="0" oninput="atualizarInfo()">
+
+    <div id="info" class="info">Escolha a granja.</div>
+
+    <button id="btnSalvar" class="salvar" onclick="salvar()">💾 Guardar lançamento</button>
+  </div>
+
+  <button id="btnSync" class="sync" onclick="sincronizar(true)">🔄 Enviar agora</button>
+
+  <h2>Aguardando envio</h2>
+  <div id="fila"></div>
+
+</main>
+
+<div id="toast"></div>
+
+<script>
+// ===== Mesmo projeto Firebase do sistema desktop =====
+const firebaseConfig = {
+  apiKey: "AIzaSyCm86UodpOlSZKR0qCjo37TiujgvnfeWOA",
+  authDomain: "mortalidade-semanal.firebaseapp.com",
+  projectId: "mortalidade-semanal",
+  storageBucket: "mortalidade-semanal.firebasestorage.app",
+  messagingSenderId: "104762865143",
+  appId: "1:104762865143:web:a165dc839ba9d40de5eaf2",
+  measurementId: "G-0N64K4SYZD"
+};
+
+const CH = { fila:"kz_fila", cache:"kz_granjas" };
+const DIAS = ["qui","sex","sab","dom","seg","ter","qua"];
+const $ = id => document.getElementById(id);
+
+let tipo = "ovos";
+let sincronizando = false;
+
+// ---------- Armazenamento local (sobrevive a fechar o app) ----------
+function ler(k, padrao){
+  try{ const v = JSON.parse(localStorage.getItem(k)); return v ?? padrao; }
+  catch{ return padrao; }
+}
+function gravar(k, v){
+  try{ localStorage.setItem(k, JSON.stringify(v)); return true; }
+  catch{ return false; }
+}
+
+// ---------- Datas e cálculo (igual ao sistema desktop) ----------
+function parseDataLocal(iso){
+  const [a,m,d] = iso.split("-").map(Number);
+  return new Date(a, m-1, d);
+}
+function dataISO(dt = new Date()){
+  return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}-${String(dt.getDate()).padStart(2,"0")}`;
+}
+function dataBR(iso){ const [a,m,d] = iso.split("-"); return `${d}/${m}/${a}`; }
+
+function posicao(d, data){
+  if(!d || !d.nascimento) return { ok:false, msg:"Granja sem data de nascimento." };
+  const dias = Math.round((parseDataLocal(data) - parseDataLocal(d.nascimento)) / 86400000);
+  if(dias < 0) return { ok:false, msg:"Data anterior ao nascimento do lote." };
+  const semana = Math.floor(dias/7) + 1;
+  if(semana > 200) return { ok:false, msg:"Data fora das 200 semanas." };
+  return { ok:true, semana, dia:DIAS[dias % 7] };
+}
+
+function aplicarMortalidade(d, data, valor){
+  const p = posicao(d, data);
+  if(!p.ok) return p;
+  d.mortalidade = d.mortalidade || {};
+  const k = "semana_" + p.semana;
+  d.mortalidade[k] = { ...(d.mortalidade[k] || {}), [p.dia]: valor };
+  return { ...p, k };
+}
+
+function efetivoNaData(d, dataISO){
+  if(!d.nascimento || !d.avesInicial) return null;
+  const dias = Math.round((parseDataLocal(dataISO) - parseDataLocal(d.nascimento)) / 86400000);
+  const semanaAtual = Math.floor(dias/7) + 1;
+  if(dias < 0 || semanaAtual > 200) return null;
+
+  const inicial = d.semanaInicial || 0;
+  const ajustes = d.ajustesEfetivo || {};
+  let efetivo = Number(d.avesInicial);
+
+  for(let s=1; s<=semanaAtual; s++){
+    const atual = s === semanaAtual;
+    if(!atual && inicial && s < inicial) continue;
+    if(ajustes[s] !== undefined) efetivo = ajustes[s];
+    if(!atual && s === inicial) continue;
+    const semana = d.mortalidade?.["semana_"+s] || {};
+    const ate = atual ? dias % 7 : 6;
+    for(let i=0; i<=ate; i++) efetivo -= Number(semana[DIAS[i]]) || 0;
+  }
+  return efetivo;
+}
+
+function compararNomes(a, b){
+  const an = /^[0-9]/.test(a), bn = /^[0-9]/.test(b);
+  if(an && !bn) return 1;
+  if(!an && bn) return -1;
+  return a.localeCompare(b, "pt", { numeric:true, sensitivity:"base" });
+}
+
+// ---------- Interface ----------
+let toastTimer;
+function aviso(msg, erro){
+  const t = $("toast");
+  t.textContent = msg;
+  t.className = "mostra" + (erro ? " erro" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.className = "", erro ? 4500 : 2500);
+}
+
+function trocarTipo(t){
+  tipo = t;
+  $("btnOvos").classList.toggle("ativo", t === "ovos");
+  $("btnMort").classList.toggle("ativo", t === "mort");
+  $("rotuloQtd").textContent = t === "ovos" ? "Ovos produzidos" : "Aves mortas";
+  $("btnSalvar").classList.toggle("mort", t === "mort");
+  $("qtd").value = "";
+  atualizarInfo();
+}
+
+function mudarDia(n){
+  const dt = parseDataLocal($("data").value || dataISO());
+  dt.setDate(dt.getDate() + n);
+  $("data").value = dataISO(dt);
+  atualizarInfo();
+}
+
+// Granja do cache + mortalidades que ainda estão na fila (para o efetivo ficar certo)
+function granjaComPendencias(nome){
+  const base = ler(CH.cache, {}).granjas?.[nome];
+  if(!base) return null;
+  const d = JSON.parse(JSON.stringify(base));
+  ler(CH.fila, []).filter(o => o.lote === nome && o.tipo === "mort")
+    .forEach(o => aplicarMortalidade(d, o.data, o.valor));
+  return d;
+}
+
+function atualizarInfo(){
+  const info = $("info");
+  info.className = "info";
+  const nome = $("lote").value, data = $("data").value;
+
+  if(!nome){ info.textContent = "Escolha a granja."; return; }
+  if(!data){ info.textContent = "Escolha a data."; return; }
+
+  const d = granjaComPendencias(nome);
+  const p = posicao(d, data);
+  if(!p.ok){ info.textContent = p.msg; info.classList.add("alerta"); return; }
+
+  const ef = efetivoNaData(d, data);
+  const v = $("qtd").value;
+
+  if(tipo === "ovos"){
+    if(ef && ef > 0 && v !== "" && Number(v) > 0){
+      const pct = Number(v) / ef * 100;
+      info.textContent = `🐔 ${ef.toLocaleString("pt-BR")} aves  •  ${pct.toFixed(1)}%` + (pct < 80 ? "  ⚠ abaixo de 80%" : "  ✔ na meta");
+      info.classList.add(pct < 80 ? "alerta" : "bom");
+    }else{
+      info.textContent = `🐔 Aves efetivas: ${ef === null ? "-" : ef.toLocaleString("pt-BR")}`;
+    }
+  }else{
+    const atual = d.mortalidade?.["semana_"+p.semana]?.[p.dia] ?? 0;
+    info.textContent = `Já lançado neste dia: ${atual}  •  Aves efetivas: ${ef === null ? "-" : ef.toLocaleString("pt-BR")}`;
+  }
+}
+
+function renderFila(){
+  const fila = ler(CH.fila, []);
+  const el = $("fila");
+
+  $("btnSync").textContent = fila.length ? `🔄 Enviar agora (${fila.length})` : "🔄 Enviar agora";
+
+  if(!fila.length){
+    el.innerHTML = `<div class="vazio">Nada pendente. Tudo enviado.</div>`;
+  }else{
+    el.innerHTML = fila.slice().reverse().map(o => `
+      <div class="item ${o.tipo}">
+        <div>
+          <div class="t">${o.tipo === "ovos" ? "🥚" : "🐔"} ${o.lote} — ${Number(o.valor).toLocaleString("pt-BR")}</div>
+          <div class="s">${dataBR(o.data)} • ${o.tipo === "ovos" ? "ovos" : "mortalidade"}</div>
+          ${o.erro ? `<div class="e">⚠ ${o.erro}</div>` : ""}
+        </div>
+        <button onclick="removerItem('${o.id}')" aria-label="Remover">✖</button>
+      </div>`).join("");
+  }
+  atualizarEstado();
+}
+
+function atualizarEstado(){
+  const e = $("estado");
+  const n = ler(CH.fila, []).length;
+  const on = navigator.onLine;
+  e.className = "estado" + (on ? "" : " off");
+  e.textContent = (on ? "Online" : "Sem internet") + (n ? ` • ${n} pendente${n>1?"s":""}` : "");
+  $("btnSync").disabled = sincronizando;
+}
+
+function removerItem(id){
+  if(!confirm("Remover este lançamento da fila?")) return;
+  gravar(CH.fila, ler(CH.fila, []).filter(o => o.id !== id));
+  renderFila();
+  atualizarInfo();
+}
+
+function montarLista(){
+  const sel = $("lote");
+  const atual = sel.value;
+  const granjas = ler(CH.cache, {}).granjas || {};
+  const nomes = Object.keys(granjas).sort(compararNomes);
+
+  if(!nomes.length){
+    sel.innerHTML = `<option value="">Sem granjas — conecte à internet</option>`;
+    return;
+  }
+  sel.innerHTML = `<option value="">Selecione a granja</option>` +
+    nomes.map(n => `<option value="${n}">${n} — ${granjas[n].produtor || ""}</option>`).join("");
+  if(nomes.includes(atual)) sel.value = atual;
+}
+
+// ---------- Guardar lançamento (sempre local primeiro) ----------
+function salvar(){
+  const lote = $("lote").value, data = $("data").value, v = $("qtd").value;
+  const valor = Number(v);
+
+  if(!lote) return aviso("Escolha a granja.", true);
+  if(!data) return aviso("Escolha a data.", true);
+  if(v === "" || valor < 0 || !Number.isFinite(valor)) return aviso("Digite a quantidade.", true);
+  if(tipo === "ovos" && valor <= 0) return aviso("Digite a quantidade de ovos.", true);
+
+  const p = posicao(ler(CH.cache, {}).granjas?.[lote], data);
+  if(!p.ok) return aviso(p.msg, true);
+
+  // Mesmo dia + mesma granja + mesmo tipo: vale o último lançamento
+  const fila = ler(CH.fila, []).filter(o => !(o.lote === lote && o.data === data && o.tipo === tipo));
+  fila.push({ id: Date.now() + "-" + Math.random().toString(36).slice(2,6), tipo, lote, data, valor, criado: Date.now() });
+
+  if(!gravar(CH.fila, fila)) return aviso("Não foi possível guardar no celular. Libere espaço.", true);
+
+  aviso(`✔ Guardado: ${lote} • ${dataBR(data)}`);
+  $("qtd").value = "";
+  mudarDia(1);
+  renderFila();
+  $("qtd").focus();
+
+  if(navigator.onLine) sincronizar(false);
+}
+
+// ---------- Firebase (carregado só quando precisa) ----------
+let fbPromessa = null;
+function fb(){
+  if(!fbPromessa){
+    const base = "https://www.gstatic.com/firebasejs/12.1.0/";
+    fbPromessa = Promise.all([import(base + "firebase-app.js"), import(base + "firebase-firestore.js")])
+      .then(([a, f]) => {
+        const db = f.getFirestore(a.initializeApp(firebaseConfig));
+        return { db, ...f };
+      })
+      .catch(e => { fbPromessa = null; throw e; });
+  }
+  return fbPromessa;
+}
+const comTempo = (p, ms = 20000) =>
+  Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("Tempo esgotado")), ms))]);
+
+async function baixarGranjas(F){
+  const snap = await comTempo(F.getDocs(F.collection(F.db, "lotes")));
+  const granjas = {};
+  snap.forEach(item => {
+    const d = item.data();
+    if(d.arquivado === true) return;
+    granjas[item.id] = {
+      produtor: d.produtor, nascimento: d.nascimento, avesInicial: d.avesInicial,
+      semanaInicial: d.semanaInicial || 0, ajustesEfetivo: d.ajustesEfetivo || {},
+      mortalidade: d.mortalidade || {}
+    };
+  });
+  gravar(CH.cache, { granjas, em: Date.now() });
+  montarLista();
+}
+
+// ---------- Sincronização ----------
+function mudarFila(fn){
+  gravar(CH.fila, fn(ler(CH.fila, [])));
+}
+
+async function sincronizar(manual){
+  if(sincronizando) return;
+  if(!navigator.onLine){
+    if(manual) aviso("Sem internet. Os dados continuam guardados.", true);
+    return;
+  }
+
+  sincronizando = true;
+  atualizarEstado();
+  let enviados = 0, comErro = 0;
+
+  try{
+    const F = await fb();
+    const porLote = {};
+    ler(CH.fila, []).forEach(o => (porLote[o.lote] ||= []).push(o));
+
+    for(const lote of Object.keys(porLote)){
+      const ops = porLote[lote];
+      const ref = F.doc(F.db, "lotes", lote);
+      const snap = await comTempo(F.getDoc(ref));
+
+      if(!snap.exists() || snap.data().arquivado === true){
+        mudarFila(f => f.map(o => ops.some(x => x.id === o.id) ? { ...o, erro:"Granja não encontrada" } : o));
+        comErro += ops.length;
+        continue;
+      }
+
+      const d = snap.data();
+      const envio = { mortalidade:{}, producaoOvos:{} };
+      const ok = new Set(), falhas = {};
+
+      // 1º mortalidade (para o efetivo das datas de ovos já considerar)
+      ops.filter(o => o.tipo === "mort").forEach(o => {
+        const r = aplicarMortalidade(d, o.data, o.valor);
+        if(!r.ok){ falhas[o.id] = r.msg; return; }
+        envio.mortalidade[r.k] = { ...(envio.mortalidade[r.k] || {}), [r.dia]: o.valor };
+        ok.add(o.id);
+      });
+
+      // 2º ovos
+      ops.filter(o => o.tipo === "ovos").forEach(o => {
+        const ef = efetivoNaData(d, o.data);
+        if(!ef || ef <= 0){ falhas[o.id] = "Não foi possível calcular o efetivo"; return; }
+        envio.producaoOvos[o.data] = { ovos:o.valor, efetivo:ef, percentual:o.valor / ef * 100 };
+        ok.add(o.id);
+      });
+
+      if(ok.size){
+        const payload = {};
+        if(Object.keys(envio.mortalidade).length) payload.mortalidade = envio.mortalidade;
+        if(Object.keys(envio.producaoOvos).length) payload.producaoOvos = envio.producaoOvos;
+        // merge: só mexe nos dias enviados, o resto da granja fica intacto
+        await comTempo(F.setDoc(ref, payload, { merge:true }));
+        enviados += ok.size;
+      }
+
+      mudarFila(f => f
+        .filter(o => !ok.has(o.id))
+        .map(o => falhas[o.id] ? { ...o, erro:falhas[o.id] } : o));
+      comErro += Object.keys(falhas).length;
+    }
+
+    await baixarGranjas(F);
+    if(manual || enviados || comErro){
+      aviso(comErro ? `Enviados: ${enviados}. Com problema: ${comErro}.` : enviados ? `✔ ${enviados} enviado(s) ao sistema` : "Nada pendente.", comErro > 0);
+    }
+
+  }catch(e){
+    console.error(e);
+    if(manual) aviso("Sem conexão com o servidor. Dados guardados, vou tentar de novo.", true);
+  }finally{
+    sincronizando = false;
+    renderFila();
+    atualizarInfo();
+  }
+}
+
+// ---------- Início ----------
+window.addEventListener("online", () => { atualizarEstado(); sincronizar(false); });
+window.addEventListener("offline", atualizarEstado);
+document.addEventListener("visibilitychange", () => { if(!document.hidden) sincronizar(false); });
+setInterval(() => { if(ler(CH.fila, []).length) sincronizar(false); }, 30000);
+
+$("data").value = dataISO();
+montarLista();
+renderFila();
+atualizarInfo();
+
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+if(navigator.storage?.persist) navigator.storage.persist(); // pede ao Android para não apagar os dados
+
+// Ao abrir com internet: baixa a lista de granjas e envia o que estiver pendente
+if(navigator.onLine){
+  fb().then(F => baixarGranjas(F)).then(() => sincronizar(false)).catch(() => {});
+}
+</script>
+</body>
+</html>
