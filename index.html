@@ -2345,7 +2345,7 @@ async function excluirRegistroOvos(data){
         await setDoc(
             doc(db, "lotes", loteAtual),
             { producaoOvos },
-            { merge:true }
+            { mergeFields:["producaoOvos"] }
         );
 
     }catch(error){
