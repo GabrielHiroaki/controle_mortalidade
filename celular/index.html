@@ -488,22 +488,27 @@ async function sincronizar(manual){
 
       const d = snap.data();
       const envio = { mortalidade:{}, producaoOvos:{} };
-      const ok = new Set(), falhas = {};
+      const ok = new Set(), falhas = {}, registros = [];
 
       // 1º mortalidade (para o efetivo das datas de ovos já considerar)
       ops.filter(o => o.tipo === "mort").forEach(o => {
+        const pp = posicao(d, o.data);
+        const antes = pp.ok ? (d.mortalidade?.["semana_" + pp.semana]?.[pp.dia] ?? 0) : null;
         const r = aplicarMortalidade(d, o.data, o.valor);
         if(!r.ok){ falhas[o.id] = r.msg; return; }
         envio.mortalidade[r.k] = { ...(envio.mortalidade[r.k] || {}), [r.dia]: o.valor };
         ok.add(o.id);
+        registros.push({ id:o.id, tipo:"mort", lote, data:o.data, valor:o.valor, anterior:antes, efetivo:null, percentual:null, criadoEm:o.criado || null, enviadoEm:Date.now() });
       });
 
       // 2º ovos
       ops.filter(o => o.tipo === "ovos").forEach(o => {
         const ef = efetivoNaData(d, o.data);
         if(!ef || ef <= 0){ falhas[o.id] = "Não foi possível calcular o efetivo"; return; }
+        const antes = d.producaoOvos?.[o.data]?.ovos ?? null;
         envio.producaoOvos[o.data] = { ovos:o.valor, efetivo:ef, percentual:o.valor / ef * 100 };
         ok.add(o.id);
+        registros.push({ id:o.id, tipo:"ovos", lote, data:o.data, valor:o.valor, anterior:antes, efetivo:ef, percentual:o.valor / ef * 100, criadoEm:o.criado || null, enviadoEm:Date.now() });
       });
 
       if(ok.size){
@@ -513,6 +518,12 @@ async function sincronizar(manual){
         // merge: só mexe nos dias enviados, o resto da granja fica intacto
         await comTempo(F.setDoc(ref, payload, { merge:true }));
         enviados += ok.size;
+
+        // Registro para o "console" do desktop (o id é o do lançamento, então reenviar não duplica)
+        for(const r of registros){
+          try{ await comTempo(F.setDoc(F.doc(F.db, "registro_celular", r.id), r)); }
+          catch(e){ console.warn("Registro do celular não gravado:", e); }
+        }
       }
 
       mudarFila(f => f
