@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b1220">
 <meta name="apple-mobile-web-app-title" content="Granja Kanezaki">
 <link rel="manifest" href="manifest.webmanifest">
@@ -15,6 +15,7 @@
 }
 *{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
 /* Tudo abaixo usa rem: o tamanho acompanha a largura da tela do celular */
+html,body{touch-action:pan-x pan-y}
 html{-webkit-text-size-adjust:100%;font-size:clamp(18px,5.6vw,30px)}
 body{
   background-color:var(--fundo);
@@ -28,6 +29,8 @@ header{
   box-shadow:0 .35rem 1.1rem rgba(11,18,32,.25);
 }
 header h1{font-size:1.45rem;letter-spacing:.16em;font-weight:800}
+.relogio{margin-top:.5rem;font-size:2.1rem;font-weight:700;color:#67e8f9;font-variant-numeric:tabular-nums;line-height:1.1}
+.relogio small{display:block;margin-top:.25rem;font-size:.9rem;font-weight:600;color:#cbd5e1}
 .estado{display:inline-block;margin-top:.7rem;font-size:.95rem;font-weight:700;padding:.4rem 1.1rem;border-radius:2rem;background:#14532d;color:#bbf7d0}
 .estado.off{background:#7c2d12;color:#fed7aa}
 main{padding:1rem;max-width:44rem;margin:auto}
@@ -77,6 +80,10 @@ select:focus,input:focus{outline:none;border-color:#2563eb;background:#fff;box-s
 .salvar.mort{background:linear-gradient(180deg,#ef4444,#b91c1c);box-shadow:0 .35rem .9rem rgba(185,28,28,.4)}
 .salvar:active,.sync:active{transform:scale(.98)}
 
+.ultimo{display:none;margin-top:.9rem;padding:.9rem;border-radius:.8rem;font-size:1.05rem;font-weight:600;line-height:1.55}
+.ultimo.ok{background:#dcfce7;color:#166534}
+.ultimo.esp{background:#fef3c7;color:#92400e}
+
 .sync{
   width:100%;height:3.9rem;margin:1.1rem 0 .3rem;border:none;border-radius:1rem;
   font-size:1.2rem;font-weight:700;color:#fff;background:linear-gradient(180deg,#3b82f6,#1d4ed8);box-shadow:0 .3rem .8rem rgba(37,99,235,.35);
@@ -109,6 +116,7 @@ h2{font-size:1.3rem;margin:1.5rem 0 .7rem;color:#1e3a8a}
 
 <header>
   <h1>GRANJA KANEZAKI</h1>
+  <div id="relogio" class="relogio"></div>
   <div id="estado" class="estado">Online</div>
 </header>
 
@@ -137,6 +145,7 @@ h2{font-size:1.3rem;margin:1.5rem 0 .7rem;color:#1e3a8a}
     <div id="info" class="info">Escolha a granja.</div>
 
     <button id="btnSalvar" class="salvar" onclick="salvar()">💾 Guardar lançamento</button>
+    <div id="ultimo" class="ultimo"></div>
   </div>
 
   <button id="btnSync" class="sync" onclick="sincronizar(true)">🔄 Enviar agora</button>
@@ -241,7 +250,7 @@ function aviso(msg, erro){
   t.textContent = msg;
   t.className = "mostra" + (erro ? " erro" : "");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.className = "", erro ? 4500 : 2500);
+  toastTimer = setTimeout(() => t.className = "", erro ? 4500 : 3500);
 }
 
 function trocarTipo(t){
@@ -330,7 +339,18 @@ function renderFila(){
         <button onclick="removerItem('${o.id}')" aria-label="Remover">✖</button>
       </div>`).join("");
   }
+  renderUltimo();
   atualizarEstado();
+}
+
+function renderUltimo(){
+  const u = ler("kz_ultimo", null), el = $("ultimo");
+  if(!u){ el.style.display = "none"; return; }
+  const pendente = ler(CH.fila, []).some(o => o.id === u.id);
+  el.style.display = "block";
+  el.className = "ultimo " + (pendente ? "esp" : "ok");
+  el.innerHTML = `Último lançamento<br>${u.tipo === "ovos" ? "🥚" : "🐔"} Granja ${u.lote} • ${dataBR(u.data)} • ${Number(u.valor).toLocaleString("pt-BR")}<br>` +
+    (pendente ? "⏳ Guardado no celular, aguardando envio" : "✔ Enviado ao sistema");
 }
 
 function atualizarEstado(){
@@ -344,6 +364,7 @@ function atualizarEstado(){
 
 function removerItem(id){
   if(!confirm("Remover este lançamento da fila?")) return;
+  if(ler("kz_ultimo", {}).id === id) localStorage.removeItem("kz_ultimo");
   gravar(CH.fila, ler(CH.fila, []).filter(o => o.id !== id));
   renderFila();
   atualizarInfo();
@@ -386,10 +407,12 @@ function salvar(){
 
   // Mesmo dia + mesma granja + mesmo tipo: vale o último lançamento
   const fila = ler(CH.fila, []).filter(o => !(o.lote === lote && o.data === data && o.tipo === tipo));
-  fila.push({ id: Date.now() + "-" + Math.random().toString(36).slice(2,6), tipo, lote, data, valor, criado: Date.now() });
+  const item = { id: Date.now() + "-" + Math.random().toString(36).slice(2,6), tipo, lote, data, valor, criado: Date.now() };
+  fila.push(item);
 
   if(!gravar(CH.fila, fila)) return aviso("Não foi possível guardar no celular. Libere espaço.", true);
 
+  gravar("kz_ultimo", item);
   aviso(`✔ Guardado: ${lote} • ${dataBR(data)}`);
   $("qtd").value = "";
   renderFila();
@@ -499,7 +522,7 @@ async function sincronizar(manual){
     }
 
     await baixarGranjas(F);
-    if(manual || enviados || comErro){
+    if(manual || comErro){
       aviso(comErro ? `Enviados: ${enviados}. Com problema: ${comErro}.` : enviados ? `✔ ${enviados} enviado(s) ao sistema` : "Nada pendente.", comErro > 0);
     }
 
@@ -512,6 +535,21 @@ async function sincronizar(manual){
     atualizarInfo();
   }
 }
+
+// ---------- Relógio (horário do celular) ----------
+function tique(){
+  const d = new Date();
+  $("relogio").innerHTML =
+    d.toLocaleTimeString("pt-BR", { hour:"2-digit", minute:"2-digit", second:"2-digit" }) +
+    "<small>" + d.toLocaleDateString("pt-BR", { weekday:"short", day:"2-digit", month:"2-digit", year:"numeric" }) + "</small>";
+  renovarData();
+}
+tique();
+setInterval(tique, 1000);
+
+// Bloqueia o zoom com os dedos (inclusive no iPhone)
+["gesturestart","gesturechange","gestureend"].forEach(ev =>
+  document.addEventListener(ev, e => e.preventDefault()));
 
 // ---------- Início ----------
 window.addEventListener("online", () => { atualizarEstado(); sincronizar(false); });
