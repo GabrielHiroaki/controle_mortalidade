@@ -205,13 +205,16 @@ function posicao(d, data){
   return { ok:true, semana, dia:DIAS[dias % 7] };
 }
 
-function aplicarMortalidade(d, data, valor){
+// Mortalidade SOMA ao que já existe no dia (ex.: morreu de manhã e de tarde)
+function somarMortalidade(d, data, valor){
   const p = posicao(d, data);
   if(!p.ok) return p;
   d.mortalidade = d.mortalidade || {};
   const k = "semana_" + p.semana;
-  d.mortalidade[k] = { ...(d.mortalidade[k] || {}), [p.dia]: valor };
-  return { ...p, k };
+  const antes = Number(d.mortalidade[k]?.[p.dia]) || 0;
+  const depois = antes + valor;
+  d.mortalidade[k] = { ...(d.mortalidade[k] || {}), [p.dia]: depois };
+  return { ...p, k, antes, depois };
 }
 
 function efetivoNaData(d, dataISO){
@@ -257,7 +260,7 @@ function trocarTipo(t){
   tipo = t;
   $("btnOvos").classList.toggle("ativo", t === "ovos");
   $("btnMort").classList.toggle("ativo", t === "mort");
-  $("rotuloQtd").textContent = t === "ovos" ? "Ovos produzidos" : "Aves mortas";
+  $("rotuloQtd").textContent = t === "ovos" ? "Ovos produzidos" : "Aves mortas (soma no dia)";
   $("btnSalvar").classList.toggle("mort", t === "mort");
   $("qtd").value = "";
   atualizarInfo();
@@ -287,7 +290,7 @@ function granjaComPendencias(nome){
   if(!base) return null;
   const d = JSON.parse(JSON.stringify(base));
   ler(CH.fila, []).filter(o => o.lote === nome && o.tipo === "mort")
-    .forEach(o => aplicarMortalidade(d, o.data, o.valor));
+    .forEach(o => somarMortalidade(d, o.data, o.valor));
   return d;
 }
 
@@ -315,8 +318,11 @@ function atualizarInfo(){
       info.textContent = `🐔 Aves efetivas: ${ef === null ? "-" : ef.toLocaleString("pt-BR")}`;
     }
   }else{
-    const atual = d.mortalidade?.["semana_"+p.semana]?.[p.dia] ?? 0;
-    info.textContent = `Já lançado neste dia: ${atual}  •  Aves efetivas: ${ef === null ? "-" : ef.toLocaleString("pt-BR")}`;
+    const atual = Number(d.mortalidade?.["semana_"+p.semana]?.[p.dia]) || 0;
+    const add = Number(v) || 0;
+    info.textContent = add > 0
+      ? `Já no dia: ${atual}  •  Com este lançamento: ${atual + add}`
+      : `Já lançado neste dia: ${atual}  •  Aves efetivas: ${ef === null ? "-" : ef.toLocaleString("pt-BR")}`;
   }
 }
 
@@ -332,7 +338,7 @@ function renderFila(){
     el.innerHTML = fila.slice().reverse().map(o => `
       <div class="item ${o.tipo}">
         <div>
-          <div class="t">${o.tipo === "ovos" ? "🥚" : "🐔"} ${o.lote} — ${Number(o.valor).toLocaleString("pt-BR")}</div>
+          <div class="t">${o.tipo === "ovos" ? "🥚" : "🐔"} ${o.lote} — ${o.tipo === "mort" ? "+" : ""}${Number(o.valor).toLocaleString("pt-BR")}</div>
           <div class="s">${dataBR(o.data)} • ${o.tipo === "ovos" ? "ovos" : "mortalidade"}</div>
           ${o.erro ? `<div class="e">⚠ ${o.erro}</div>` : ""}
         </div>
@@ -349,7 +355,7 @@ function renderUltimo(){
   const pendente = ler(CH.fila, []).some(o => o.id === u.id);
   el.style.display = "block";
   el.className = "ultimo " + (pendente ? "esp" : "ok");
-  el.innerHTML = `Último lançamento<br>${u.tipo === "ovos" ? "🥚" : "🐔"} Granja ${u.lote} • ${dataBR(u.data)} • ${Number(u.valor).toLocaleString("pt-BR")}<br>` +
+  el.innerHTML = `Último lançamento<br>${u.tipo === "ovos" ? "🥚" : "🐔"} Granja ${u.lote} • ${dataBR(u.data)} • ${u.tipo === "mort" ? "+" : ""}${Number(u.valor).toLocaleString("pt-BR")}<br>` +
     (pendente ? "⏳ Guardado no celular, aguardando envio" : "✔ Enviado ao sistema");
 }
 
@@ -406,14 +412,14 @@ function salvar(){
   if(!p.ok) return aviso(p.msg, true);
 
   // Mesmo dia + mesma granja + mesmo tipo: vale o último lançamento
-  const fila = ler(CH.fila, []).filter(o => !(o.lote === lote && o.data === data && o.tipo === tipo));
+  const fila = ler(CH.fila, []).filter(o => tipo === "mort" || !(o.lote === lote && o.data === data && o.tipo === tipo));
   const item = { id: Date.now() + "-" + Math.random().toString(36).slice(2,6), tipo, lote, data, valor, criado: Date.now() };
   fila.push(item);
 
   if(!gravar(CH.fila, fila)) return aviso("Não foi possível guardar no celular. Libere espaço.", true);
 
   gravar("kz_ultimo", item);
-  aviso(`✔ Guardado: ${lote} • ${dataBR(data)}`);
+  aviso(`✔ Guardado: ${lote} • ${dataBR(data)}` + (tipo === "mort" ? ` • +${valor}` : ""));
   $("qtd").value = "";
   renderFila();
   $("qtd").focus();
@@ -455,6 +461,16 @@ async function baixarGranjas(F){
 }
 
 // ---------- Sincronização ----------
+// Atualiza a cópia local da mortalidade logo após enviar (para a prévia não ficar defasada)
+function atualizarCacheMort(lote, mort){
+  const c = ler(CH.cache, {});
+  const g = c.granjas?.[lote];
+  if(!g) return;
+  g.mortalidade = g.mortalidade || {};
+  Object.keys(mort || {}).forEach(k => { g.mortalidade[k] = { ...(g.mortalidade[k] || {}), ...mort[k] }; });
+  gravar(CH.cache, c);
+}
+
 function mudarFila(fn){
   gravar(CH.fila, fn(ler(CH.fila, [])));
 }
@@ -478,58 +494,69 @@ async function sincronizar(manual){
     for(const lote of Object.keys(porLote)){
       const ops = porLote[lote];
       const ref = F.doc(F.db, "lotes", lote);
-      const snap = await comTempo(F.getDoc(ref));
+      // Transação: lê, soma e grava tudo de uma vez. O registro de cada lançamento
+      // serve de "recibo": se o app caiu depois de enviar, não soma duas vezes.
+      const res = await comTempo(F.runTransaction(F.db, async tx => {
 
-      if(!snap.exists() || snap.data().arquivado === true){
+        const snap = await tx.get(ref);
+        if(!snap.exists() || snap.data().arquivado === true) return { semLote:true };
+
+        const d = snap.data();
+
+        const jaFeitos = new Set();
+        for(const o of ops){
+          const rec = await tx.get(F.doc(F.db, "registro_celular", o.id));
+          if(rec.exists()) jaFeitos.add(o.id);
+        }
+
+        const envio = { mortalidade:{}, producaoOvos:{} };
+        const ok = new Set(jaFeitos), falhas = {}, registros = [];
+
+        // 1º mortalidade: SOMA ao que já existe no dia
+        ops.filter(o => o.tipo === "mort" && !jaFeitos.has(o.id)).forEach(o => {
+          const r = somarMortalidade(d, o.data, o.valor);
+          if(!r.ok){ falhas[o.id] = r.msg; return; }
+          envio.mortalidade[r.k] = { ...(envio.mortalidade[r.k] || {}), [r.dia]: r.depois };
+          ok.add(o.id);
+          registros.push({ id:o.id, tipo:"mort", lote, data:o.data, valor:o.valor, anterior:r.antes, depois:r.depois, efetivo:null, percentual:null, criadoEm:o.criado || null, enviadoEm:Date.now() });
+        });
+
+        // 2º ovos: SUBSTITUI o valor do dia
+        ops.filter(o => o.tipo === "ovos" && !jaFeitos.has(o.id)).forEach(o => {
+          const ef = efetivoNaData(d, o.data);
+          if(!ef || ef <= 0){ falhas[o.id] = "Não foi possível calcular o efetivo"; return; }
+          const antes = d.producaoOvos?.[o.data]?.ovos ?? null;
+          envio.producaoOvos[o.data] = { ovos:o.valor, efetivo:ef, percentual:o.valor / ef * 100 };
+          ok.add(o.id);
+          registros.push({ id:o.id, tipo:"ovos", lote, data:o.data, valor:o.valor, anterior:antes, depois:null, efetivo:ef, percentual:o.valor / ef * 100, criadoEm:o.criado || null, enviadoEm:Date.now() });
+        });
+
+        if(registros.length){
+          const payload = {};
+          if(Object.keys(envio.mortalidade).length) payload.mortalidade = envio.mortalidade;
+          if(Object.keys(envio.producaoOvos).length) payload.producaoOvos = envio.producaoOvos;
+          // merge: só mexe nos dias enviados, o resto da granja fica intacto
+          tx.set(ref, payload, { merge:true });
+          registros.forEach(r => tx.set(F.doc(F.db, "registro_celular", r.id), r));
+        }
+
+        return { ok:[...ok], novos:registros.length, falhas, mortalidade:envio.mortalidade };
+      }));
+
+      if(res.semLote){
         mudarFila(f => f.map(o => ops.some(x => x.id === o.id) ? { ...o, erro:"Granja não encontrada" } : o));
         comErro += ops.length;
         continue;
       }
 
-      const d = snap.data();
-      const envio = { mortalidade:{}, producaoOvos:{} };
-      const ok = new Set(), falhas = {}, registros = [];
+      enviados += res.novos;
+      atualizarCacheMort(lote, res.mortalidade);
 
-      // 1º mortalidade (para o efetivo das datas de ovos já considerar)
-      ops.filter(o => o.tipo === "mort").forEach(o => {
-        const pp = posicao(d, o.data);
-        const antes = pp.ok ? (d.mortalidade?.["semana_" + pp.semana]?.[pp.dia] ?? 0) : null;
-        const r = aplicarMortalidade(d, o.data, o.valor);
-        if(!r.ok){ falhas[o.id] = r.msg; return; }
-        envio.mortalidade[r.k] = { ...(envio.mortalidade[r.k] || {}), [r.dia]: o.valor };
-        ok.add(o.id);
-        registros.push({ id:o.id, tipo:"mort", lote, data:o.data, valor:o.valor, anterior:antes, efetivo:null, percentual:null, criadoEm:o.criado || null, enviadoEm:Date.now() });
-      });
-
-      // 2º ovos
-      ops.filter(o => o.tipo === "ovos").forEach(o => {
-        const ef = efetivoNaData(d, o.data);
-        if(!ef || ef <= 0){ falhas[o.id] = "Não foi possível calcular o efetivo"; return; }
-        const antes = d.producaoOvos?.[o.data]?.ovos ?? null;
-        envio.producaoOvos[o.data] = { ovos:o.valor, efetivo:ef, percentual:o.valor / ef * 100 };
-        ok.add(o.id);
-        registros.push({ id:o.id, tipo:"ovos", lote, data:o.data, valor:o.valor, anterior:antes, efetivo:ef, percentual:o.valor / ef * 100, criadoEm:o.criado || null, enviadoEm:Date.now() });
-      });
-
-      if(ok.size){
-        const payload = {};
-        if(Object.keys(envio.mortalidade).length) payload.mortalidade = envio.mortalidade;
-        if(Object.keys(envio.producaoOvos).length) payload.producaoOvos = envio.producaoOvos;
-        // merge: só mexe nos dias enviados, o resto da granja fica intacto
-        await comTempo(F.setDoc(ref, payload, { merge:true }));
-        enviados += ok.size;
-
-        // Registro para o "console" do desktop (o id é o do lançamento, então reenviar não duplica)
-        for(const r of registros){
-          try{ await comTempo(F.setDoc(F.doc(F.db, "registro_celular", r.id), r)); }
-          catch(e){ console.warn("Registro do celular não gravado:", e); }
-        }
-      }
-
+      const okSet = new Set(res.ok);
       mudarFila(f => f
-        .filter(o => !ok.has(o.id))
-        .map(o => falhas[o.id] ? { ...o, erro:falhas[o.id] } : o));
-      comErro += Object.keys(falhas).length;
+        .filter(o => !okSet.has(o.id))
+        .map(o => res.falhas[o.id] ? { ...o, erro:res.falhas[o.id] } : o));
+      comErro += Object.keys(res.falhas).length;
     }
 
     await baixarGranjas(F);
@@ -539,7 +566,8 @@ async function sincronizar(manual){
 
   }catch(e){
     console.error(e);
-    if(manual) aviso("Sem conexão com o servidor. Dados guardados, vou tentar de novo.", true);
+    if(e && e.code === "permission-denied") aviso("Sem permissão no Firestore. Libere a coleção registro_celular nas regras.", true);
+    else if(manual) aviso("Sem conexão com o servidor. Dados guardados, vou tentar de novo.", true);
   }finally{
     sincronizando = false;
     renderFila();
