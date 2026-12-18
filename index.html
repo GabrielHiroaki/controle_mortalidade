@@ -3704,8 +3704,14 @@ function renderizarRegistroCelular(){
             return `<div class="linha"><span class="c-hora">[${quando}]</span> <span class="c-ovos">🥚 Granja ${r.lote}</span> · dia ${dia} · <b>${Number(r.valor).toLocaleString("pt-BR")} ovos</b>${pct}${antes}${chegou}</div>`;
         }
 
-        return `<div class="linha"><span class="c-hora">[${quando}]</span> <span class="c-mort">🐔 Granja ${r.lote}</span> · dia ${dia} · mortalidade <b>${Number(r.valor).toLocaleString("pt-BR")}</b>${antes}${chegou}</div>`;
+        // mortalidade SOMA ao dia: mostra quanto entrou e o total do dia
+        const total =
+            r.depois !== null && r.depois !== undefined
+            ? ` <span class="c-dim">· total do dia: ${Number(r.anterior || 0).toLocaleString("pt-BR")} → ${Number(r.depois).toLocaleString("pt-BR")}</span>`
+            : antes;
 
+        return `<div class="linha"><span class="c-hora">[${quando}]</span> <span class="c-mort">🐔 Granja ${r.lote}</span> · dia ${dia} · mortalidade <b>+${Number(r.valor).toLocaleString("pt-BR")}</b>${total}${chegou}</div>`;
+        
     }).join("");
 }
 
