@@ -1,6 +1,6 @@
 {
-  "name": "Granja Kanezaki",
-  "short_name": "Granja Kanezaki",
+  "name": "Mortalidade & Produção",
+  "short_name": "Mortalidade & Produção",
   "description": "Lançamento de ovos e mortalidade",
   "start_url": "./index.html",
   "scope": "./",
