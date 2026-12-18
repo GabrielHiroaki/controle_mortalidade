@@ -127,7 +127,7 @@ h2{font-size:1.3rem;margin:1.5rem 0 .7rem;color:#1e3a8a}
     <label for="data">Data</label>
     <div class="linha-data">
       <button onclick="mudarDia(-1)" aria-label="Dia anterior">‹</button>
-      <input type="date" id="data" onchange="atualizarInfo()">
+      <input type="date" id="data" onchange="dataManual=true;atualizarInfo()">
       <button onclick="mudarDia(1)" aria-label="Próximo dia">›</button>
     </div>
 
@@ -254,7 +254,18 @@ function trocarTipo(t){
   atualizarInfo();
 }
 
+let dataManual = false;   // true quando você mudou a data na mão
+let ocultoEm = 0;
+
+// Mantém a data de hoje (horário do celular) se o app ficou aberto ou em segundo plano até virar o dia
+function renovarData(){
+  if(dataManual) return;
+  const hoje = dataISO();
+  if($("data").value !== hoje){ $("data").value = hoje; atualizarInfo(); }
+}
+
 function mudarDia(n){
+  dataManual = true;
   const dt = parseDataLocal($("data").value || dataISO());
   dt.setDate(dt.getDate() + n);
   $("data").value = dataISO(dt);
@@ -505,7 +516,14 @@ async function sincronizar(manual){
 // ---------- Início ----------
 window.addEventListener("online", () => { atualizarEstado(); sincronizar(false); });
 window.addEventListener("offline", atualizarEstado);
-document.addEventListener("visibilitychange", () => { if(!document.hidden) sincronizar(false); });
+document.addEventListener("visibilitychange", () => {
+  if(document.hidden){ ocultoEm = Date.now(); return; }
+  // voltou ao app depois de 30+ min: volta para a data de hoje
+  if(ocultoEm && Date.now() - ocultoEm > 30*60000) dataManual = false;
+  renovarData();
+  sincronizar(false);
+});
+setInterval(renovarData, 60000);
 setInterval(() => { if(ler(CH.fila, []).length) sincronizar(false); }, 30000);
 
 $("data").value = dataISO();
