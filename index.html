@@ -685,6 +685,42 @@ button.btn-efetivo{
 button.btn-producao-total{
     background:#4d7c0f;
 }
+/* ===== REGISTRO DO CELULAR ===== */
+button.btn-console{ background:#0f766e; }
+
+.badge-cel{
+    display:none;
+    background:#ef4444;
+    color:#fff;
+    border-radius:10px;
+    padding:1px 8px;
+    margin-left:6px;
+    font-size:12px;
+}
+
+.console-cel{
+    background:#0b1220;
+    color:#86efac;
+    font-family:Consolas,"Courier New",monospace;
+    font-size:13px;
+    line-height:1.7;
+    padding:14px;
+    border-radius:10px;
+    max-height:60vh;
+    overflow:auto;
+}
+.console-cel .linha{ border-bottom:1px solid #1e293b; padding:4px 0; }
+.console-cel .c-hora{ color:#67e8f9; }
+.console-cel .c-ovos{ color:#fcd34d; font-weight:bold; }
+.console-cel .c-mort{ color:#fca5a5; font-weight:bold; }
+.console-cel .c-dim{ color:#64748b; }
+.console-cel b{ color:#f8fafc; }
+
+@keyframes piscarCelular{
+    0%,60%{ box-shadow:0 0 0 3px #f59e0b; background:#fde68a; }
+    100%{ box-shadow:none; }
+}
+.mortalidade.piscar{ animation:piscarCelular 3s; }
 </style>
 </head>
 <body>
@@ -715,6 +751,8 @@ button.btn-producao-total{
         <button class="btn-exportar" onclick="exportarBackup()">📤 Exportar Backup</button>
 
         <button class="btn-importar" onclick="document.getElementById('inputImportar').click()">📥 Importar Backup</button>
+
+        <button class="btn-console" onclick="abrirRegistroCelular()">📟 Celular<span id="badgeCelular" class="badge-cel"></span></button>
 
         <input type="file" id="inputImportar" accept="application/json" style="display:none">
 
@@ -818,7 +856,11 @@ import {
     getDoc,
     getDocs,
     collection,
-    deleteDoc
+    deleteDoc,
+    onSnapshot,
+    query,
+    orderBy,
+    limit
 }
 from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 
@@ -840,6 +882,12 @@ let loteAtual = "";
 let semanaInicial = 0;
 let ajustesEfetivo = {};
 let producaoOvos = {};
+let cancelarEscutaLote = null;
+let nomeEscutado = "";
+let ultimaEdicaoLocal = 0;
+let remotoPendente = null;
+let timerRemoto = null;
+    
 function gerarTabela(){
 
 const tbody = document.getElementById("tbody");
@@ -1238,7 +1286,7 @@ document.getElementById("fase").value=fase;
 
 setInterval(atualizarIdade,1000);
 function autoSalvar() {
-
+    ultimaEdicaoLocal = Date.now();
     clearTimeout(timerAutoSave);
 
     timerAutoSave = setTimeout(() => {
@@ -1355,6 +1403,7 @@ async function salvarLote(auto = false) {
         }
         
         loteAtual = nome;
+        iniciarEscutaLote(nome);
 
         if (!auto) {
             await carregarLista();
@@ -1530,6 +1579,7 @@ async function carregarLote(nome){
         calcular();
         atualizarIdade();
         atualizarDatasSemanas();
+        iniciarEscutaLote(nome);
 
     }catch(error){
 
@@ -1543,6 +1593,7 @@ async function carregarLote(nome){
 }
 
 function novoLote() {
+    pararEscutaLote();
     loteAtual = "";
 
     semanaInicial = 0;
@@ -3483,11 +3534,198 @@ window.addEventListener("resize", () => {
 
 });
 
+// =============================
+// TEMPO REAL: GRANJA ABERTA
+// =============================
+function pararEscutaLote(){
+    if(cancelarEscutaLote){
+        cancelarEscutaLote();
+        cancelarEscutaLote = null;
+    }
+    nomeEscutado = "";
+}
+
+function iniciarEscutaLote(nome){
+
+    if(!nome) return;
+    if(nome === nomeEscutado && cancelarEscutaLote) return;
+
+    pararEscutaLote();
+    nomeEscutado = nome;
+
+    cancelarEscutaLote = onSnapshot(
+        doc(db, "lotes", nome),
+        snap => {
+            // ignora o eco das gravações feitas por este próprio computador
+            if(!snap.exists() || snap.metadata.hasPendingWrites) return;
+            if(nome !== loteAtual) return;
+            aplicarDadosRemotos(snap.data());
+        },
+        erro => console.error("Escuta em tempo real:", erro)
+    );
+}
+
+function aplicarDadosRemotos(d){
+
+    remotoPendente = d;
+
+    // Se você está digitando/salvando agora, espera um pouco para não atropelar
+    if(salvando || Date.now() - ultimaEdicaoLocal < 2500){
+        clearTimeout(timerRemoto);
+        timerRemoto = setTimeout(() => aplicarDadosRemotos(remotoPendente), 1500);
+        return;
+    }
+
+    d = remotoPendente;
+
+    const chaves = ["qui","sex","sab","dom","seg","ter","qua"];
+    const linhas = document.querySelectorAll("#tbody tr");
+    let mudou = false;
+
+    // Mortalidade
+    for(let i = 1; i <= 200; i++){
+
+        const semana = d.mortalidade?.["semana_" + i];
+        if(!semana) continue;
+
+        const inputs = linhas[i - 1].querySelectorAll(".mortalidade");
+
+        chaves.forEach((k, j) => {
+
+            const novo = Number(semana[k]) || 0;
+
+            if(Number(inputs[j].value) !== novo && document.activeElement !== inputs[j]){
+
+                inputs[j].value = novo;
+                mudou = true;
+
+                inputs[j].classList.remove("piscar");
+                void inputs[j].offsetWidth;
+                inputs[j].classList.add("piscar");
+                setTimeout(() => inputs[j].classList.remove("piscar"), 3200);
+
+            }
+
+        });
+    }
+
+    // Produção de ovos
+    const novosOvos = d.producaoOvos || {};
+
+    if(JSON.stringify(novosOvos) !== JSON.stringify(producaoOvos)){
+        producaoOvos = novosOvos;
+        mudou = true;
+    }
+
+    if(!mudou) return;
+
+    calcular();
+
+    if(document.getElementById("modalDetalhamento").style.display === "flex"){
+        atualizarEfetivoParaData();
+        renderizarDetalhamento();
+    }
+}
+
+// =============================
+// CONSOLE: REGISTRO DO CELULAR
+// =============================
+let logCelular = [];
+let primeiraCargaLog = true;
+let novosCelular = 0;
+
+function atualizarBadgeCelular(){
+    const b = document.getElementById("badgeCelular");
+    b.textContent = "+" + novosCelular;
+    b.style.display = novosCelular > 0 ? "inline-block" : "none";
+}
+
+function iniciarRegistroCelular(){
+
+    const consulta = query(
+        collection(db, "registro_celular"),
+        orderBy("enviadoEm", "desc"),
+        limit(300)
+    );
+
+    onSnapshot(consulta, snap => {
+
+        logCelular = snap.docs.map(x => x.data());
+
+        if(!primeiraCargaLog){
+
+            const novos = snap.docChanges().filter(c => c.type === "added").length;
+            const aberto =
+                document.getElementById("modalRegistroCelular").style.display === "flex";
+
+            if(novos > 0 && !aberto){
+                novosCelular += novos;
+                atualizarBadgeCelular();
+            }
+        }
+
+        primeiraCargaLog = false;
+        renderizarRegistroCelular();
+
+    }, erro => console.error("Registro do celular:", erro));
+}
+
+function renderizarRegistroCelular(){
+
+    const el = document.getElementById("consoleCelular");
+
+    if(logCelular.length === 0){
+        el.innerHTML = `<div class="c-dim">Nenhum lançamento recebido do celular ainda.</div>`;
+        return;
+    }
+
+    el.innerHTML = logCelular.map(r => {
+
+        const quando = new Date(r.criadoEm || r.enviadoEm).toLocaleString("pt-BR");
+        const dia = formatarDataBR(r.data);
+
+        const chegou =
+            r.criadoEm && r.enviadoEm && (r.enviadoEm - r.criadoEm) > 60000
+            ? ` <span class="c-dim">(chegou às ${new Date(r.enviadoEm).toLocaleTimeString("pt-BR")})</span>`
+            : "";
+
+        const antes =
+            r.anterior !== null && r.anterior !== undefined
+            ? ` <span class="c-dim">· antes: ${Number(r.anterior).toLocaleString("pt-BR")}</span>`
+            : "";
+
+        if(r.tipo === "ovos"){
+
+            const pct =
+                r.percentual !== null && r.percentual !== undefined
+                ? ` (${Number(r.percentual).toFixed(1)}% de ${Number(r.efetivo).toLocaleString("pt-BR")} aves)`
+                : "";
+
+            return `<div class="linha"><span class="c-hora">[${quando}]</span> <span class="c-ovos">🥚 Granja ${r.lote}</span> · dia ${dia} · <b>${Number(r.valor).toLocaleString("pt-BR")} ovos</b>${pct}${antes}${chegou}</div>`;
+        }
+
+        return `<div class="linha"><span class="c-hora">[${quando}]</span> <span class="c-mort">🐔 Granja ${r.lote}</span> · dia ${dia} · mortalidade <b>${Number(r.valor).toLocaleString("pt-BR")}</b>${antes}${chegou}</div>`;
+
+    }).join("");
+}
+
+function abrirRegistroCelular(){
+    novosCelular = 0;
+    atualizarBadgeCelular();
+    renderizarRegistroCelular();
+    document.getElementById("modalRegistroCelular").style.display = "flex";
+}
+
+function fecharRegistroCelular(){
+    document.getElementById("modalRegistroCelular").style.display = "none";
+}
+    
 async function iniciar(){
 
     gerarTabela();
 
     await carregarLista();
+    iniciarRegistroCelular();
 
 }
 
@@ -3531,7 +3769,8 @@ window.fecharEfetivo = fecharEfetivo;
 window.abrirProducaoTotal = abrirProducaoTotal;
 window.fecharProducaoTotal = fecharProducaoTotal;
 window.trocarGranja = trocarGranja;
-
+window.abrirRegistroCelular = abrirRegistroCelular;
+window.fecharRegistroCelular = fecharRegistroCelular;
 
 </script>
 <div id="modalDetalhamento" class="modal-overlay">
@@ -3661,6 +3900,19 @@ window.trocarGranja = trocarGranja;
 </div>
 </div>
 
+<div id="modalRegistroCelular" class="modal-overlay">
+<div class="modal-box" style="max-width:1000px;">
+
+    <h2>📟 Registro do Celular</h2>
+    <div class="subtitulo">Tudo que foi lançado pelo app do celular, em tempo real (últimos 300).</div>
+
+    <div id="consoleCelular" class="console-cel"></div>
+
+    <button class="btn-fechar-modal" onclick="fecharRegistroCelular()">Fechar</button>
+
+</div>
+</div>
+    
 <div id="modalDatas" style="
 display:none;
 position:fixed;
