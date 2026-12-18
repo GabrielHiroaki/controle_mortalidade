@@ -3725,7 +3725,44 @@ function abrirRegistroCelular(){
 function fecharRegistroCelular(){
     document.getElementById("modalRegistroCelular").style.display = "none";
 }
-    
+async function limparRegistroCelular(){
+
+    if(!confirm(
+        "Apagar TODOS os registros do console (inclusive do Firebase)?\n\n" +
+        "Isso NÃO altera a produção de ovos nem a mortalidade das granjas.\n\n" +
+        "Faça isso só quando o celular não tiver lançamentos pendentes (⏳)."
+    )){
+        return;
+    }
+
+    try{
+
+        const snap = await getDocs(collection(db, "registro_celular"));
+
+        if(snap.empty){
+            alert("Não há registros para apagar.");
+            return;
+        }
+
+        const docs = snap.docs;
+
+        // Apaga todos (não só os 300 exibidos), em grupos de 25
+        for(let i = 0; i < docs.length; i += 25){
+            await Promise.all(docs.slice(i, i + 25).map(x => deleteDoc(x.ref)));
+        }
+
+        novosCelular = 0;
+        atualizarBadgeCelular();
+
+        alert(`${docs.length} registro(s) apagado(s).`);
+
+    }catch(error){
+
+        console.error(error);
+        alert("Erro ao limpar registros:\n\n" + error.message);
+
+    }
+}
 async function iniciar(){
 
     gerarTabela();
@@ -3777,7 +3814,8 @@ window.fecharProducaoTotal = fecharProducaoTotal;
 window.trocarGranja = trocarGranja;
 window.abrirRegistroCelular = abrirRegistroCelular;
 window.fecharRegistroCelular = fecharRegistroCelular;
-
+window.limparRegistroCelular = limparRegistroCelular;
+    
 </script>
 <div id="modalDetalhamento" class="modal-overlay">
 <div class="modal-box">
@@ -3914,7 +3952,10 @@ window.fecharRegistroCelular = fecharRegistroCelular;
 
     <div id="consoleCelular" class="console-cel"></div>
 
-    <button class="btn-fechar-modal" onclick="fecharRegistroCelular()">Fechar</button>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn-fechar-modal" onclick="fecharRegistroCelular()">Fechar</button>
+        <button class="btn-fechar-modal" style="background:#dc2626;" onclick="limparRegistroCelular()">🗑 Limpar registros</button>
+    </div>
 
 </div>
 </div>
